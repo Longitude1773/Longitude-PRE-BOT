@@ -4,7 +4,87 @@
 > architecture) at the start of each session. Update the top section when you finish
 > meaningful work.
 
-## Current status — 2026-11-20 — Codex quota cap again (Slack said "authentication failed")
+## Current status — 2026-12-28 — deal watcher, Step A (dry run) built
+
+New, separate job: `scripts/deal-watcher.ts` tracks Under Contract/Pending → Closed deals
+in our geo and works out the HubSpot task for the **buyer's** agent. **Step A is a dry
+run**: it reads FlexMLS, Supabase and HubSpot, writes the `deals` table + a daily CSV, and
+posts a summary of what it *would* do to **#team-pre-requests**. No HubSpot writes;
+`DEALS_LIVE=true` (Step B) is refused. It does not import or change `watch-mls.ts` or the
+approve handler.
+
+**Files:** `scripts/deal-watcher.ts` (run), `scripts/deal-watcher-lib.ts` (pure logic,
+32 tests in `deal-watcher-lib.test.ts`), `scripts/flexmls-session.ts` (shared FlexMLS
+session + grid collector), `sql/2026-12-28-deals.sql`,
+`deploy/launchd/com.longitude.pre-bot.deals.plist` (05:30 MT daily), `.env.example`
+(`MIN_LIST_PRICE`, `DEALS_DRY_RUN_UNTIL`).
+
+**Erik's rules (2026-12-23/28), all encoded + tested:**
+- Deal = MLS # + buyer's agent (FlexMLS member id). New buyer's agent = new deal.
+- Nightly rental Yes → STR templates; No **or blank** → Second Home. When we have *no*
+  value at all (listing not in Supabase), it's still Second Home but flagged in the summary
+  and task body ("nightly rental NOT on file").
+- `MIN_LIST_PRICE` (default 1,000,000) filters **entry** at Pending on **list** price only;
+  tracked deals always get their closing check.
+- Closing: reply after the pending task → log only (wins even if the task is open);
+  no reply + task completed → Closed follow-up task; no reply + task open → switch it.
+- Left pending without closing (back to Active / withdrawn / expired / cancelled) → cancel
+  = `COMPLETED` + "[CANCELLED – back to Active]" prefix (HubSpot has no cancelled status).
+- Co-buyer agent and dual agency go **in the task body**. Closings with no pending on
+  record → "untracked", no task. Step A rows become `mode='baseline'` at go-live; no
+  retroactive tasks.
+- **Sold price never enters.** On a *Closed* row FlexMLS's "Price" column **is the sold
+  price**. The Closed grid is read through a column allowlist with no price column, and no
+  type/column holds sold price. Erik removed Sold Price and Sold Price/SqFt from the
+  saved searches' grid. **As of 2026-12-28 21:51 the grid still shows "SP/LP Ratio"
+  (populated on closed rows) and no Nightly Rental column**, though Erik had edited "the
+  report". Those edits likely went to a different template than the results-grid display.
+  Harmless, since neither column is in the allowlist, but worth fixing in FlexMLS.
+
+**FlexMLS facts learned (discovery 2026-12-28):**
+- Saved searches (Erik's login): **"Deals UC"** (Pending, no date filter, ~493 rows,
+  mostly long-pending DV East Village / Mayflower presales) and **"Deals Closed"** (last
+  7 days). The pending date is `status_change_date`.
+- Buyer's agent = `column_sell_agent_id` ("Selling Member", 2nd link = co-agent), 100%
+  populated at Pending and Closed. Email/phone via `showBusinessCard(memberId)`: 21/24
+  emails in samples. **`column_sell_agency_id`'s card returns the broker's office email —
+  never use it for the agent.** "Non Member Licensee" (`non@non-member.com`) = out-of-MLS
+  agent, treated as no email.
+- **The results grid is virtualized** (~100 rows in the DOM; scrolling to the bottom of
+  `#gridC` fetches 25 more and drops rows off the top). Counting DOM rows stalls at 100.
+  `collectGridRows()` jumps to the bottom, waits for `window.endindex` to advance, and
+  accumulates by row id: 493/493 in ~20s. **`stalled-outreach.ts`'s `loadAllRows` has the
+  same 100-row bug** and should move onto `flexmls-session.ts` before its next use.
+- Statuses: "Pending", "Pending - Status Change", "Closed", "Closed - Status Change".
+
+**Safety rails:** exits are only inferred when both grids loaded completely *and* the last
+successful run was ≤6 days ago. Upserts are keyed on `deal_id`, so reruns are safe. 2FA
+never goes through Slack (the watcher would consume the code): the job posts an alert and
+you run `--login` on the Mini. It stops itself after `DEALS_DRY_RUN_UNTIL`, with one
+"finished" post.
+
+**Rehearsal (laptop, `--no-slack --no-db`, 2026-12-28):** 493/493 + 17/17 rows; 11 new
+pendings (5 STR with approved-PRE links, 6 second home), 3 filtered under $1M, 2 Non Member
+Licensee alerts, 1 dual agency, 17 untracked closings (expected on day 1).
+
+### To go live with Step A on the Mini (not done yet)
+1. ✅ **DONE 2026-12-28:** `sql/2026-12-28-deals.sql` applied (via the Supabase connector,
+   migration `deals_table`).
+2. Deploy as usual (`./scripts/deploy-pull.sh`). No service restart is needed; it's a new
+   scheduled job.
+3. Mini `.env`: `MIN_LIST_PRICE=1000000`, `DEALS_DRY_RUN_UNTIL=<first run + 6 days>`.
+4. `npx tsx scripts/deal-watcher.ts --login` on the Mini (one 2FA code, typed in the window).
+5. Install the plist (see `deploy/launchd/README.md`).
+
+### Still to decide / build (Step B)
+- HubSpot contact properties (`last_deal_*`) and the four Sales Templates must exist first.
+- Step B: create/update/cancel tasks; `mode='baseline'` handling for dry-run rows.
+- A **Nightly Rental Allowed** column in the "Deals UC" display template (if FlexMLS offers
+  it) would replace the Supabase fallback; the code picks it up automatically by header label.
+
+---
+
+## 2026-11-20 — Codex quota cap again (Slack said "authentication failed")
 
 **Cause:** `~/.hermes/auth.json` → `last_status: exhausted`, `429 usage_limit_reached`,
 cap hit 12:17 MT, reset `last_error_reset_at` = 14:50 MT. Not auth; did not re-login.

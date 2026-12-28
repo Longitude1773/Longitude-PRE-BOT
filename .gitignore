@@ -35,3 +35,6 @@ templates/assets/*
 
 # Open-house tracker run records (runtime state)
 data/open-house/
+
+# Deal watcher output (CSV + run records; contains agent contact details)
+data/deals/

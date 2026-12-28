@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.longitude.pre-bot.deals</string>
+
+  <!-- Daily deal watcher (Under Contract/Pending → Closed, buyer's agent).
+       One run, then exit (no KeepAlive). Own browser profile
+       (.playwright/flexmls-deals-profile) — never shares the watcher's.
+       05:30 MT is before the watcher's 07:00–19:00 scan window and clear of
+       the open-house tracker (Tue 15:00 / Wed 08:00). Step A is a dry run; it
+       stops itself after DEALS_DRY_RUN_UNTIL. -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/npx</string>
+    <string>tsx</string>
+    <string>scripts/deal-watcher.ts</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/Users/erikmikkelsen/projects/Longitude-PRE-BOT</string>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>/Users/erikmikkelsen</string>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+
+  <!-- Local clock time — the Mini must be set to America/Denver.
+       A time missed while asleep runs on wake. -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>5</integer>
+    <key>Minute</key><integer>30</integer>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <false/>
+
+  <key>StandardOutPath</key>
+  <string>/Users/erikmikkelsen/Library/Logs/longitude-pre-bot/str-deals.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/erikmikkelsen/Library/Logs/longitude-pre-bot/str-deals.log</string>
+</dict>
+</plist>

@@ -158,6 +158,28 @@ Unlike the mention alert, findings here **re-alert on a cooldown** (default 6h) 
 once: the 2026-08-10 stall lasted four days, and a single message that scrolls away is how
 it stayed unnoticed.
 
+## Daily deal watcher (`com.longitude.pre-bot.deals.plist`)
+
+A scheduled job, not a service: runs `scripts/deal-watcher.ts` daily at **05:30** local
+time and exits (no `KeepAlive`). It reads the FlexMLS saved searches "Deals UC" and
+"Deals Closed" on its **own** profile (`.playwright/flexmls-deals-profile`), so it does
+not need or touch the watcher. Needs `DEALS_DRY_RUN_UNTIL` (and optionally
+`MIN_LIST_PRICE`) in `.env`, and the `deals` table (`sql/2026-12-28-deals.sql`).
+
+First time on a machine, sign the profile in once (headed; type the 2FA code in the
+window — never in Slack, where the watcher would consume it):
+
+```bash
+npx tsx scripts/deal-watcher.ts --login
+cp deploy/launchd/com.longitude.pre-bot.deals.plist ~/Library/LaunchAgents/
+plutil -lint ~/Library/LaunchAgents/com.longitude.pre-bot.deals.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.longitude.pre-bot.deals.plist
+launchctl kickstart gui/$(id -u)/com.longitude.pre-bot.deals   # run once now (optional)
+```
+
+Log: `~/Library/Logs/longitude-pre-bot/str-deals.log`. Output: `data/deals/<date>.csv`, run records in
+`data/deals/runs/`.
+
 ## Reboot behavior (FileVault)
 
 These are **LaunchAgents** (user domain), so they start when the user session starts.
