@@ -3110,7 +3110,55 @@ async function warmSearchSurface(page: Page) {
     await exportNavigationHtml(activePage, "warm-dashboard-url");
   }
 
+  if (!shuttingDown && (await showsSignInForm(activePage))) {
+    activePage = await signInAgainAtSsoForm(activePage);
+  }
+
   return activePage;
+}
+
+/**
+ * The FlexMLS session was ended elsewhere while the PCR portal session stayed
+ * live, so the portal → FlexMLS hop lands on the Tangilla "Sign in to your
+ * account" form. loginIfNeeded only fills credentials when the portal itself is
+ * signed out, so without this the watcher sat on that form until the portal
+ * session expired overnight (2026-12-28 and -29: a second FlexMLS sign-in on the
+ * same account, from the deal watcher, ended the watcher's session mid-day).
+ * One attempt per warm; a failure is logged and the next scan tries again.
+ */
+async function signInAgainAtSsoForm(page: Page) {
+  await logLine(`mls watcher: FlexMLS session ended elsewhere; signing in again at ${new URL(page.url()).hostname}`);
+  const usernameInput = page.locator('input[name="username"], input[type="text"], input[name*="user" i], input[id*="user" i]').first();
+  const passwordInput = page.locator('input[type="password"]').first();
+  try {
+    await usernameInput.waitFor({ timeout: 15000 });
+    await usernameInput.fill(username!);
+    await passwordInput.fill(password!);
+    await page.locator('button:has-text("Sign In"), button:has-text("Login"), input[type="submit"], button[type="submit"]').first().click();
+  } catch (error) {
+    await logLine(`mls watcher: re-sign-in form could not be filled: ${error instanceof Error ? error.message : String(error)}`);
+    return page;
+  }
+  await page.waitForTimeout(4000);
+  await exportNavigationHtml(page, "sso-resignin-post-submit");
+
+  const postSubmitBody = await page.locator("body").innerText().catch(() => "");
+  if (detectAuthBlock(postSubmitBody) === "2fa") {
+    await waitForTwoFactorCode(page);
+  } else if (await showsSignInForm(page)) {
+    await logLine("mls watcher: re-sign-in did not get past the sign-in form; will retry next scan");
+    return page;
+  }
+
+  const surface = await findFlexSurface(page);
+  const body = await surfaceBodyText(surface);
+  if (!body.includes("QuickLaunch") && !body.includes("Hot Sheet For") && !body.includes("New Listings (")) {
+    await page.goto(flexmlsDashboardUrl, { waitUntil: "domcontentloaded" }).catch(() => {});
+    await page.waitForTimeout(2500);
+  }
+  await exportNavigationHtml(page, "sso-resignin-dashboard");
+  await logLine(`mls watcher: re-sign-in ${(await looksLoggedIn(page)) ? "succeeded" : "did not reach FlexMLS"} url=${page.url().slice(0, 120)}`);
+  return page;
 }
 
 async function scanOnce(page: Page) {

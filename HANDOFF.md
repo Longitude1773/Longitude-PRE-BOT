@@ -67,6 +67,24 @@ you run `--login` on the Mini. It stops itself after `DEALS_DRY_RUN_UNTIL`, with
 pendings (5 STR with approved-PRE links, 6 second home), 3 filtered under $1M, 2 Non Member
 Licensee alerts, 1 dual agency, 17 untracked closings (expected on day 1).
 
+### ⚠️ One FlexMLS sign-in ends the other session (found 2026-12-29)
+A fresh credential sign-in on Erik's FlexMLS account ends any other FlexMLS session. The
+deal watcher signs in fresh every run, so it logged the always-on watcher out — 12/28
+~14:00 MT (laptop testing) and 12/29 13:20 MT (rehearsals/probes here). The watcher then
+sat on the Tangilla "Sign in to your account" form all afternoon: `loggedIn=false
+hotSheet=0`, pipeline alerts `logged-out` / `hot-sheet-empty`, and the 15:00 open-house run
+failed ("#from_date not found"). It only recovered when the PCR portal session expired
+overnight, because `loginIfNeeded` fills credentials only when the *portal* is signed out.
+- **Fixed (`watch-mls.ts`, `signInAgainAtSsoForm`):** after the portal → FlexMLS hop, a
+  visible sign-in form gets the credentials again (2FA page → the usual Slack code flow).
+  Verified live 16:07 MT: `FlexMLS session ended elsewhere; signing in again` →
+  `re-sign-in succeeded` → hot sheet 17/17, 4 backlogged evals posted. Open-house rerun
+  built the 12/30 tracker (40 open houses).
+- A kick now costs the watcher at most one scan (30 min). The 05:30 deal run is outside
+  the 07:00–19:00 scan window, so normally there's no overlap. **Don't run deal-watcher
+  rehearsals or probes during scan hours** anyway.
+- Unknown: whether the bots' sign-ins also bump Erik's own FlexMLS browser sessions.
+
 ### Mini deploy log (2026-12-29)
 - Mini moved to `main` (it had been sitting on `prospecting-owner-leads`, now merged), the
   12/21 hot-sheet fix (`5364bd5`) and the PDF contact edits committed; ANCHOR has
