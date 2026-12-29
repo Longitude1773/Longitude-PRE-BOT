@@ -67,7 +67,24 @@ you run `--login` on the Mini. It stops itself after `DEALS_DRY_RUN_UNTIL`, with
 pendings (5 STR with approved-PRE links, 6 second home), 3 filtered under $1M, 2 Non Member
 Licensee alerts, 1 dual agency, 17 untracked closings (expected on day 1).
 
-### To go live with Step A on the Mini (not done yet)
+### Mini deploy log (2026-12-29)
+- Mini moved to `main` (it had been sitting on `prospecting-owner-leads`, now merged), the
+  12/21 hot-sheet fix (`5364bd5`) and the PDF contact edits committed; ANCHOR has
+  laptop ↔ Mini sync rules. `.env`: `MIN_LIST_PRICE=1000000`, `DEALS_DRY_RUN_UNTIL=2027-01-05`.
+- `--login` done (device trusted). Rehearsal: UC 494/494, Closed 14/14, 9 new pendings
+  (4 STR / 5 second home, 2 "nightly rental not on file"), 3 under $1M, 14 untracked
+  closings, 2 Non Member Licensee. No sold price in the CSV (closed rows have no price).
+  Still no "Nightly" column in the grid.
+- **Fixed:** a `--no-db` rehearsal wrote an `ok:true` run record, which counted as a real
+  run (exit check + dry-run day number) — it now writes none, and its CSV goes to
+  `<date>.rehearsal.csv`.
+- Watcher unaffected by the second session: 19:47 scan `session already authenticated`,
+  `hotSheet=18 parsed=18/18`.
+- launchd `com.longitude.pre-bot.deals` installed 2026-12-29; first run **2026-12-30 05:30**
+  (7 runs through 2027-01-05). Next: verify that run (post, run record ok, `deals` rows
+  `mode=dry_run`, watcher heartbeat after 07:00).
+
+### To go live with Step A on the Mini (steps 1–5 done 2026-12-29, see above)
 1. ✅ **DONE 2026-12-28:** `sql/2026-12-28-deals.sql` applied (via the Supabase connector,
    migration `deals_table`).
 2. Deploy as usual (`./scripts/deploy-pull.sh`). No service restart is needed; it's a new

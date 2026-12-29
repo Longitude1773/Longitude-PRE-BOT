@@ -139,6 +139,12 @@ async function firstRunDate(): Promise<string | null> {
 }
 
 async function writeRunRecord(rec: RunRecord) {
+  // A --no-db rehearsal saved nothing, so it must not count as a run: run records
+  // drive the exit check (last successful run) and the dry-run day number.
+  if (args.noDb) {
+    log(`(--no-db) rehearsal — no run record written`);
+    return;
+  }
   await mkdir(RUNS_DIR, { recursive: true });
   // A failure never overwrites the day's successful record.
   const name = rec.ok ? `${rec.date}.json` : `${rec.date}-failed-${runStamp}.json`;
@@ -606,7 +612,8 @@ async function main() {
 
     // --- Write ------------------------------------------------------------
     await mkdir(DATA_DIR, { recursive: true });
-    const csvPath = resolve(DATA_DIR, `${today}.csv`);
+    // A rehearsal never overwrites the real day's CSV.
+    const csvPath = resolve(DATA_DIR, args.noDb ? `${today}.rehearsal.csv` : `${today}.csv`);
     await writeFile(csvPath, toCsv(csv));
     if (!args.noDb) await upsertDeals(changed);
     log(`wrote ${csv.length} CSV rows → ${csvPath}; ${args.noDb ? "(--no-db) skipped" : `upserted ${changed.length}`} deals`);
@@ -631,7 +638,7 @@ async function main() {
         filteredOutCount: plan.filteredOut.length,
         untrackedClosings: plan.untrackedClosings.map((r) => `${r.address} · MLS ${r.mlsNumber} — ${r.buyerAgents[0]?.name || "no buyer's agent"}`),
         warnings,
-        csvPath: `data/deals/${today}.csv`,
+        csvPath: `data/deals/${today}${args.noDb ? ".rehearsal" : ""}.csv`,
         newCounts,
       }),
     );
