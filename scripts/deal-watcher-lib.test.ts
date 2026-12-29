@@ -179,6 +179,12 @@ test("small parsers", () => {
   assert.equal(cleanOffice("RE/MAX Associates (Layton) (METRO)"), "RE/MAX Associates");
   assert.equal(nightlyRentalColumn({ status: "Status", userdefined77: "Nightly Rental Allowed" }), "userdefined77");
   assert.equal(nightlyRentalColumn({ status: "Status" }), "");
+  // The live template has both; order must not matter.
+  const minDays = "Minimum Number of Days for Nightly Rental";
+  assert.equal(nightlyRentalColumn({ geo_county: minDays, userdefined53: "Nightly Rental Allowed" }), "userdefined53");
+  assert.equal(nightlyRentalColumn({ userdefined53: "Nightly Rental Allowed", geo_county: minDays }), "userdefined53");
+  assert.equal(nightlyRentalColumn({ geo_county: minDays }), "");
+  assert.equal(nightlyRentalColumn({ userdefined9: "Nightly Rentals OK" }), "userdefined9");
 });
 
 // ---------------------------------------------------------------- identity ----

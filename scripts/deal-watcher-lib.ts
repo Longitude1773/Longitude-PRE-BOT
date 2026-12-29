@@ -33,8 +33,17 @@ export const PENDING_COLUMNS = [...COMMON_COLUMNS, "price"];
 export const CLOSED_COLUMNS = [...COMMON_COLUMNS, "sold_date"];
 
 /** Any column whose header label mentions nightly rental (added to the template by hand, optional). */
+/**
+ * The grid column holding the Yes/No "Nightly Rental Allowed" field. The display
+ * template also offers "Minimum Number of Days for Nightly Rental" (a number), so
+ * never take a header that mentions minimum/days/number, and prefer the exact
+ * "Nightly Rental Allowed" label regardless of column order.
+ */
 export function nightlyRentalColumn(labels: Record<string, string>): string {
-  return Object.entries(labels).find(([, label]) => /nightly/i.test(label))?.[0] || "";
+  const entries = Object.entries(labels);
+  const exact = entries.find(([, label]) => /nightly\s+rentals?\s+allowed/i.test(label));
+  if (exact) return exact[0];
+  return entries.find(([, label]) => /nightly/i.test(label) && !/minimum|min\b|days|number|#/i.test(label))?.[0] || "";
 }
 
 // ---------------------------------------------------------------- types ----

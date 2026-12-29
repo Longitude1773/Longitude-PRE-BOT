@@ -74,7 +74,12 @@ Licensee alerts, 1 dual agency, 17 untracked closings (expected on day 1).
 - `--login` done (device trusted). Rehearsal: UC 494/494, Closed 14/14, 9 new pendings
   (4 STR / 5 second home, 2 "nightly rental not on file"), 3 under $1M, 14 untracked
   closings, 2 Non Member Licensee. No sold price in the CSV (closed rows have no price).
-  Still no "Nightly" column in the grid.
+  Later 2026-12-29: Erik fixed the display templates — both grids now show "Nightly
+  Rental Allowed" (`userdefined53`; UC 390 Y / 103 N, Closed 13 Y / 3 N, no blanks), so
+  deal type comes from the MLS row, not Supabase. **Deals Closed still shows "SP/LP Ratio"**
+  (`userdefined55`) — harmless (not in `CLOSED_COLUMNS`), but should come off. The template
+  also has "Minimum Number of Days for Nightly Rental"; `nightlyRentalColumn` now prefers the
+  exact "Nightly Rental Allowed" label and never takes a minimum/days header.
 - **Fixed:** a `--no-db` rehearsal wrote an `ok:true` run record, which counted as a real
   run (exit check + dry-run day number) — it now writes none, and its CSV goes to
   `<date>.rehearsal.csv`.
