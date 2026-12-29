@@ -337,3 +337,19 @@ this.
 machine, run `./scripts/deploy-pull.sh` on the Mini — it fast-forwards `origin/main` and
 restarts only the services whose code changed. FileVault is on, so a reboot needs one
 password entry at the console before the agents start. See `HANDOFF.md` for details.
+
+**Laptop ↔ Mini — keeping them in sync.** `origin/main` is the single source of truth;
+launchd runs whatever is checked out on the Mini, so the Mini sits on `main`, clean.
+- *Before working on either machine:* `git pull` (laptop) / `./scripts/deploy-pull.sh`
+  (Mini). *After:* commit and push the same session. Feature branches merge to `main`
+  before they are deployed; the Mini never runs a feature branch.
+- *Edits made on the Mini* (outage fixes): commit + push from the Mini, then `git pull` on
+  the laptop before its next change. An uncommitted change on the Mini is drift —
+  `deploy-pull.sh` refuses a dirty tree for exactly this reason.
+- *Health check:* `git status -sb` on the Mini shows `## main...origin/main` with no
+  ` M` lines.
+- *Not in git, kept per machine by hand:* `.env` / `.hermes.env` (new vars go in
+  `.env.example` in the commit, then into the Mini's `.env` by hand), `.playwright/*`
+  browser profiles (2FA per machine), `.hermes-runtime/` (the bot's skill, self-patched on
+  the Mini), `data/` outputs. Supabase, Slack and HubSpot are **shared** — laptop
+  rehearsals use `--no-db --no-slack` / dry-run flags.

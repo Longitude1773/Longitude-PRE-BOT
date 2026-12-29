@@ -38,3 +38,11 @@ data/open-house/
 
 # Deal watcher output (CSV + run records; contains agent contact details)
 data/deals/
+
+# Mini-local outputs (private evaluations, owner contact data, unpublish records)
+data/audit/
+data/backups/
+data/preliminary-evaluations/
+data/private-evaluations/
+data/prospecting/
+data/seasonality-updates/
