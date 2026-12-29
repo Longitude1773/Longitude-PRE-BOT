@@ -84,6 +84,27 @@ Licensee alerts, 1 dual agency, 17 untracked closings (expected on day 1).
 
 ---
 
+## 2026-12-04 — Prospecting "Way 2": owner-leads sheet filler (new, standalone)
+
+`scripts/prospecting/owner-leads.ts` fills Most Recent Sale Date / Sold amount / Buying
+Agent (+ `Sale MLS #` in col M) into the "Upper Norfolk Target Homes" Google Sheet from the
+FlexMLS saved search **"Sold Homes 2010 - present"** (Closed, Area = 01 - Old Town, 2,880
+rows). First run done: 24 of 38 matched, written. Not wired to launchd, watcher or gateway.
+
+- Own profile `.playwright/flexmls-prospecting-profile` (2FA done, device trusted).
+- Shared helpers in `scripts/prospecting/flexmls-session.ts` (copied from
+  stalled-outreach.ts, which is untouched).
+- **The results grid is virtualized** (`#gridC`, 25-row fetches, rows dropped off the top):
+  `loadAllRows` in stalled-outreach.ts can never exceed the first window (~100 rows).
+  `harvestVirtualGrid` reads rows on every scroll step instead. stalled-outreach has the
+  same latent bug for any search over ~100 results.
+- Column map on a Closed row: `sold_date`, `price` (= sold price), `sell_agent_id` /
+  `sell_agency_id` (buyer's agent / office). Bare "$" = price not disclosed.
+- Matching is number + street name; MLS writes "Upper Norfolk" and number ranges
+  ("314-312 Norfolk") — handled in `addressKeys`. Refuses to write if the harvest is short.
+
+---
+
 ## 2026-11-20 — Codex quota cap again (Slack said "authentication failed")
 
 **Cause:** `~/.hermes/auth.json` → `last_status: exhausted`, `429 usage_limit_reached`,
