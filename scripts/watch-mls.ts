@@ -1443,22 +1443,51 @@ async function readReviewQueue() {
   }
 }
 
+/**
+ * Wait for the hot-sheet results grid to actually render after "Run".
+ *
+ * Until 2026-12-17 the grid filled within the old fixed 5s wait; from then on
+ * it took ~14s (measured live 12-21: 0 rows at 3/6/9/12s, 18 at 14s), so every
+ * scan read an empty grid behind a "Hot Sheet For …" header and reported
+ * hotSheet=0 for four days. The header and the "New Listings (N)" menu render
+ * immediately and prove nothing — only `#matchesdiv` (": N", empty until the
+ * search returns) and the `tr.listing` rows do.
+ */
+async function waitForHotSheetGrid(page: Page, timeoutMs = 60_000) {
+  const started = Date.now();
+  let lastLog = "";
+  while (Date.now() - started < timeoutMs) {
+    for (const frame of page.frames()) {
+      const state = await frame.evaluate(() => {
+        const matches = (document.getElementById("matchesdiv")?.textContent || "").trim();
+        const expected = Number(matches.replace(/[^\d]/g, ""));
+        return { matches, expected, rows: document.querySelectorAll("tr.listing").length };
+      }).catch(() => null);
+      if (!state || !state.matches) continue;
+      // ": 0" is a genuinely empty hot sheet; otherwise wait for the rows.
+      if (state.expected === 0 || state.rows >= Math.min(state.expected, 100)) {
+        return { ...state, waitedMs: Date.now() - started };
+      }
+      lastLog = `${state.rows}/${state.expected}`;
+    }
+    await page.waitForTimeout(1000);
+  }
+  await logLine(`mls watcher: hot sheet grid did not finish loading in ${timeoutMs}ms (last rows=${lastLog || "none"})`);
+  return null;
+}
+
 async function runHotSheetIfPrompted(page: Page, surface: FlexSurface) {
   const body = await surfaceBodyText(surface);
   if (!body.includes("24-Hour Hot Sheet")) return await findFlexSurface(page);
 
   const runHotSheetButton = surface.locator('button:has-text("Run 24-Hour Hot Sheet")').first();
   const runHotSheetText = surface.locator('text=Run 24-Hour Hot Sheet').first();
-  if (await runHotSheetButton.isVisible().catch(() => false)) {
-    await runHotSheetButton.click().catch(() => {});
-    await page.waitForTimeout(5000);
-    await exportNavigationHtml(page, "hotsheet-run-button");
-    return await findFlexSurface(page);
-  }
-  if (await runHotSheetText.isVisible().catch(() => false)) {
-    await runHotSheetText.click().catch(() => {});
-    await page.waitForTimeout(5000);
-    await exportNavigationHtml(page, "hotsheet-run-text");
+  for (const [locator, label] of [[runHotSheetButton, "hotsheet-run-button"], [runHotSheetText, "hotsheet-run-text"]] as const) {
+    if (!(await locator.isVisible().catch(() => false))) continue;
+    await locator.click().catch(() => {});
+    const grid = await waitForHotSheetGrid(page);
+    if (grid) await logLine(`mls watcher: hot sheet grid ready rows=${grid.rows} matches=${grid.expected} waitedMs=${grid.waitedMs}`);
+    await exportNavigationHtml(page, label);
     return await findFlexSurface(page);
   }
 
